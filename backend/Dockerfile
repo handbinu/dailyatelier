@@ -17,7 +17,7 @@ WORKDIR /app
 # Verify system CA bundle and Java truststore contain ISRG Root X1 for TiDB Cloud TLS (sslMode=VERIFY_IDENTITY)
 RUN test -f /etc/ssl/certs/ca-certificates.crt \
     && test -s "$JAVA_HOME/lib/security/cacerts" \
-    && keytool -list -cacerts -storepass changeit | grep -qiE "isrgrootx1|letsencryptisrgx1"
+    && keytool -list -v -cacerts -storepass changeit | grep -qi "ISRG Root X1"
 
 RUN groupadd --system --gid 10001 appgroup \
     && useradd --system --uid 10001 --gid appgroup --no-create-home appuser
