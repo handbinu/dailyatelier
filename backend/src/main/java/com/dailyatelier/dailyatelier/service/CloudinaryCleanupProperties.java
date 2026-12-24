@@ -1,5 +1,6 @@
 package com.dailyatelier.dailyatelier.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,31 @@ public class CloudinaryCleanupProperties {
     private final long leaseMs;
     private final int connectTimeoutMs;
     private final int readTimeoutMs;
+    private final boolean skipLocked;
 
+    public CloudinaryCleanupProperties(
+            long intervalMs,
+            int batchSize,
+            int maxAttempts,
+            long initialBackoffMs,
+            long maxBackoffMs,
+            long leaseMs,
+            int connectTimeoutMs,
+            int readTimeoutMs) {
+        this(
+                intervalMs,
+                batchSize,
+                maxAttempts,
+                initialBackoffMs,
+                maxBackoffMs,
+                leaseMs,
+                connectTimeoutMs,
+                readTimeoutMs,
+                true
+        );
+    }
+
+    @Autowired
     public CloudinaryCleanupProperties(
             @Value("${cloudinary.cleanup.interval-ms:60000}") long intervalMs,
             @Value("${cloudinary.cleanup.batch-size:20}") int batchSize,
@@ -30,7 +55,8 @@ public class CloudinaryCleanupProperties {
             @Value("${cloudinary.cleanup.max-backoff-ms:3600000}") long maxBackoffMs,
             @Value("${cloudinary.cleanup.lease-ms:120000}") long leaseMs,
             @Value("${cloudinary.cleanup.connect-timeout-ms:5000}") int connectTimeoutMs,
-            @Value("${cloudinary.cleanup.read-timeout-ms:30000}") int readTimeoutMs) {
+            @Value("${cloudinary.cleanup.read-timeout-ms:30000}") int readTimeoutMs,
+            @Value("${cloudinary.cleanup.skip-locked:true}") boolean skipLocked) {
         if (intervalMs < MIN_INTERVAL_MS || intervalMs > MAX_INTERVAL_MS) {
             throw invalid("interval-ms must be between " + MIN_INTERVAL_MS
                     + " and " + MAX_INTERVAL_MS);
@@ -64,6 +90,7 @@ public class CloudinaryCleanupProperties {
         this.leaseMs = leaseMs;
         this.connectTimeoutMs = connectTimeoutMs;
         this.readTimeoutMs = readTimeoutMs;
+        this.skipLocked = skipLocked;
     }
 
     public long getIntervalMs() {
@@ -96,6 +123,10 @@ public class CloudinaryCleanupProperties {
 
     public int getReadTimeoutMs() {
         return readTimeoutMs;
+    }
+
+    public boolean isSkipLocked() {
+        return skipLocked;
     }
 
     private IllegalStateException invalid(String message) {

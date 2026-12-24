@@ -24,7 +24,7 @@ public class CloudinaryCleanupTransactionService {
     @Transactional
     public Optional<CloudinaryCleanupClaim> claimNext(LocalDateTime now) {
         Optional<CloudinaryCleanup> candidate;
-        while ((candidate = cleanupRepository.findNextProcessableForUpdate(now)).isPresent()) {
+        while ((candidate = findNextProcessable(now)).isPresent()) {
             CloudinaryCleanup cleanup = candidate.get();
             if (isReferenced(cleanup.getPublicId())) {
                 cleanup.rejectReferenced(
@@ -109,6 +109,12 @@ public class CloudinaryCleanupTransactionService {
         cleanupRepository.findByIdForUpdate(cleanupId)
                 .filter(cleanup -> cleanup.isOwnedBy(claimToken))
                 .ifPresent(cleanup -> cleanup.markFailed(completedAt, error));
+    }
+
+    private Optional<CloudinaryCleanup> findNextProcessable(LocalDateTime now) {
+        return properties.isSkipLocked()
+                ? cleanupRepository.findNextProcessableForUpdate(now)
+                : cleanupRepository.findNextProcessableForUpdateWithoutSkipLocked(now);
     }
 
     private boolean isReferenced(String publicId) {

@@ -1,14 +1,29 @@
 package com.dailyatelier.dailyatelier.service;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CloudinaryCleanupPropertiesTest {
+
+    @Test
+    void defaultsSkipLockedToTrueAndAllowsDisablingForTiDb() {
+        CloudinaryCleanupProperties defaultProps = new CloudinaryCleanupProperties(
+                60_000L, 20, 5, 1_000L, 8_000L, 120_000L, 5_000, 30_000
+        );
+        CloudinaryCleanupProperties tidbProps = new CloudinaryCleanupProperties(
+                60_000L, 20, 5, 1_000L, 8_000L, 120_000L, 5_000, 30_000, false
+        );
+
+        assertThat(defaultProps.isSkipLocked()).isTrue();
+        assertThat(tidbProps.isSkipLocked()).isFalse();
+    }
 
     @ParameterizedTest
     @MethodSource("invalidConfigurations")

@@ -6,9 +6,11 @@ import org.hibernate.Session;
 import org.springframework.stereotype.Component;
 
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 @Component
@@ -47,7 +49,7 @@ public class BidLockTimeoutExecutor {
 
     private void configureTimeout(Connection connection, SessionTimeoutState state)
             throws SQLException {
-        if (!"MySQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())) {
+        if (!isNativeMySql(connection.getMetaData())) {
             return;
         }
         state.connectionId = queryLong(connection, "select connection_id()");
@@ -58,6 +60,16 @@ public class BidLockTimeoutExecutor {
         execute(connection, "set session innodb_lock_wait_timeout = "
                 + LOCK_WAIT_TIMEOUT_SECONDS);
         state.configured = true;
+    }
+
+    private boolean isNativeMySql(DatabaseMetaData metaData) throws SQLException {
+        if (metaData == null
+                || !"MySQL".equalsIgnoreCase(metaData.getDatabaseProductName())) {
+            return false;
+        }
+        String productVersion = metaData.getDatabaseProductVersion();
+        return productVersion == null
+                || !productVersion.toLowerCase(Locale.ROOT).contains("tidb");
     }
 
     private void restoreTimeout(Connection connection, SessionTimeoutState state)

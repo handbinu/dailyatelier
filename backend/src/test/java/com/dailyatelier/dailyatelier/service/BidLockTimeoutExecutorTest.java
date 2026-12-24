@@ -14,9 +14,13 @@ import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,7 +75,7 @@ class BidLockTimeoutExecutorTest {
         }).when(session).doWork(org.mockito.ArgumentMatchers.any());
         when(connection.getMetaData()).thenReturn(databaseMetaData);
         when(databaseMetaData.getDatabaseProductName()).thenReturn("MySQL");
-        when(connection.createStatement()).thenReturn(
+        lenient().when(connection.createStatement()).thenReturn(
                 connectionIdStatement,
                 timeoutStatement,
                 configureStatement,
@@ -85,6 +89,7 @@ class BidLockTimeoutExecutorTest {
 
     @Test
     void restoresOriginalSessionTimeoutWhenBidProcessingFails() throws Exception {
+        when(databaseMetaData.getDatabaseProductVersion()).thenReturn("8.0.45");
         IllegalStateException failure = new IllegalStateException("bid failed");
 
         assertThatThrownBy(() -> executor.execute(() -> {
@@ -98,11 +103,22 @@ class BidLockTimeoutExecutorTest {
                 .execute("set session innodb_lock_wait_timeout = 50");
     }
 
+    @Test
+    void skipsSessionTimeoutMutationWhenProductVersionIndicatesTiDb() throws Exception {
+        when(databaseMetaData.getDatabaseProductVersion())
+                .thenReturn("8.0.11-TiDB-v7.5.2-serverless");
+
+        String result = executor.execute(() -> "ok");
+
+        assertThat(result).isEqualTo("ok");
+        verify(connection, never()).createStatement();
+    }
+
     private void stubLongQuery(Statement statement, ResultSet resultSet, long value)
             throws Exception {
-        when(statement.executeQuery(org.mockito.ArgumentMatchers.anyString()))
+        lenient().when(statement.executeQuery(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(resultSet);
-        when(resultSet.next()).thenReturn(true);
-        when(resultSet.getLong(1)).thenReturn(value);
+        lenient().when(resultSet.next()).thenReturn(true);
+        lenient().when(resultSet.getLong(1)).thenReturn(value);
     }
 }

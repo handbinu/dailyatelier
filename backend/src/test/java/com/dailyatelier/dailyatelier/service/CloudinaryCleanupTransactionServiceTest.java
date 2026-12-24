@@ -3,6 +3,7 @@ package com.dailyatelier.dailyatelier.service;
 import com.dailyatelier.dailyatelier.entity.CloudinaryCleanup;
 import com.dailyatelier.dailyatelier.entity.CloudinaryCleanupStatus;
 import com.dailyatelier.dailyatelier.entity.User;
+import com.dailyatelier.dailyatelier.repository.ArtRepository;
 import com.dailyatelier.dailyatelier.repository.CloudinaryCleanupRepository;
 import com.dailyatelier.dailyatelier.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,9 +14,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -56,7 +59,13 @@ class CloudinaryCleanupTransactionServiceTest {
     private CloudinaryCleanupRepository cleanupRepository;
 
     @Autowired
+    private ArtRepository artRepository;
+
+    @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private CloudinaryCleanupWorker worker;
@@ -282,6 +291,30 @@ class CloudinaryCleanupTransactionServiceTest {
         assertThat(transactionActive).isFalse();
         assertThat(reload(cleanup).getStatus())
                 .isEqualTo(CloudinaryCleanupStatus.DONE);
+    }
+
+    @Test
+    void claimsDueWorkWithoutSkipLockedWhenDisabledForTiDb() {
+        CloudinaryCleanup cleanup = savePending("arts/member/tidb-claim", null);
+        CloudinaryCleanupProperties tidbProperties = new CloudinaryCleanupProperties(
+                60_000L, 20, 5, 60_000L, 3_600_000L,
+                120_000L, 5_000, 30_000, false
+        );
+        CloudinaryCleanupTransactionService tidbService =
+                new CloudinaryCleanupTransactionService(
+                        cleanupRepository,
+                        artRepository,
+                        userRepository,
+                        tidbProperties
+                );
+
+        CloudinaryCleanupClaim claim = new TransactionTemplate(transactionManager)
+                .execute(status -> tidbService.claimNext(NOW))
+                .orElseThrow();
+
+        assertThat(claim.cleanupId()).isEqualTo(cleanup.getCleanupId());
+        assertThat(reload(cleanup).getStatus())
+                .isEqualTo(CloudinaryCleanupStatus.PROCESSING);
     }
 
     private CloudinaryCleanup savePending(
