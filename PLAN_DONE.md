@@ -445,3 +445,9 @@ ORDER BY account.user_id;
 - 생성은 계정 행을 잠그고 ID만 조회한다. 승인은 같은 트랜잭션에서 충전 행을 잠근 상태로 대상만 refresh한 뒤 승인 상태를 판단한다. refresh는 대상의 상태를 덮어쓸 수 있으므로 현재 승인 경로처럼 대상 변경 전에 수행한다. 계정의 최신 잔액은 승인 시 계정 행 잠금으로 읽는다.
 - 늦은 콜백 실패 기록은 잠금 후 이미 처리된 이벤트의 성공 결과를 반환한다. 기존 실패 롤백과 재시도 한도는 유지한다. 충전 헤더 누락·공백·150자 초과는 구조화된 400을 반환하며 유효 키는 원문을 사용한다.
 - 외부 PG 웹훅과 배포 환경의 재시도는 별도 확인이 필요하다.
+
+## 공개 데모 인프라 전환 (TiDB Cloud Starter + Render)
+
+- 공개 데모 DB를 TiDB Cloud Starter(AWS Singapore, TLS `sslMode=VERIFY_IDENTITY`)로, 백엔드를 Render Free Docker Web Service(Singapore, `512MB` JVM `-Xmx256m`/`MaxMetaspaceSize=112m`/`UseSerialGC`, HikariCP `5/1/120000/300000`)로 전환하고, Cloudflare Workers 프론트엔드 `VITE_API_BASE_URL` 교체 및 UptimeRobot 5분 주기 `/api/health` 모니터링을 연결했다.
+- 로컬·CI의 순정 MySQL 8 계약(`db/migration` V1~V12 원본, `FOR UPDATE SKIP LOCKED`, `innodb_lock_wait_timeout`)을 보존하면서, TiDB 배포 전용 `db/migration-tidb`, `CLOUDINARY_CLEANUP_SKIP_LOCKED=false` 분기, `BidLockTimeoutExecutor`의 `TiDB` 버전 판별 가드를 적용했다.
+- 로컬 1회 시딩 후 비공개·관리자 계정 랜덤 잠금, 공개 체험 계정 2개 로그인, 관리형 경매 3건 보충, 포인트 원장 불일치 0건과 Render 보안·CORS 검증을 완료했다. TiDB 환경에서 `CHECK` 제약은 `tidb_enable_check_constraint=off`로 강제되지 않으며, 도메인 서비스 검증과 순정 MySQL 8 CI로 보완한다.
